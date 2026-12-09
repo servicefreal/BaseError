@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>База неисправностей — индукционный нагрев</title>
+<style>
+ body{font-family:system-ui,Arial,sans-serif;max-width:800px;margin:0 auto;padding:16px;color:#222}
+ input{width:100%;padding:12px;font-size:16px;box-sizing:border-box}
+ .card{border:1px solid #ddd;border-radius:8px;padding:12px;margin:10px 0;cursor:pointer}
+ .card:hover{background:#f5f7fa}
+ .codes{color:#0a66c2;font-weight:600}
+ .muted{color:#777;font-size:14px}
+ .back{display:inline-block;margin:10px 0;cursor:pointer;color:#0a66c2}
+ .warn{background:#fff3cd;border:1px solid #ffe08a;padding:10px;border-radius:8px;font-size:14px}
+</style>
+</head>
+<body>
+<h2>База неисправностей</h2>
+<div class="warn">Проверки — только снаружи, без вскрытия шкафа. Внутренние работы выполняет сервисная служба.</div>
+<p><input id="q" placeholder="Код ошибки (например FL) или симптом словами"></p>
+<div id="out"></div>
+<script>
+let cards=[];
+const out=document.getElementById('out'),q=document.getElementById('q');
+fetch('index.json').then(r=>r.json()).then(d=>{cards=d;render()});
+q.addEventListener('input',render);
+function render(){
+ const s=q.value.trim().toLowerCase();
+ if(!s){out.innerHTML='<p class="muted">Введите код ошибки или симптом.</p>';return}
+ const exact=cards.filter(c=>c.codes.some(k=>k.toLowerCase()===s));
+ const rest=cards.filter(c=>!exact.includes(c)&&
+   (c.title+' '+c.symptoms.join(' ')+' '+c.causes.map(x=>x.cause).join(' ')).toLowerCase()
+   .split(/\s+/).length&&s.split(/\s+/).every(w=>
+   (c.title+' '+c.symptoms.join(' ')+' '+c.causes.map(x=>x.cause).join(' ')).toLowerCase().includes(w)));
+ const list=exact.concat(rest);
+ out.innerHTML=list.length?list.map(c=>
+  `<div class="card" onclick="show('${c.id}')"><span class="codes">${c.codes.join(', ')}</span> — ${c.title}<div class="muted">${c.symptoms.join(' · ')}</div></div>`).join('')
+  :'<p>В базе не найдено. Обратитесь в сервис: сообщите модель установки и код ошибки.</p>';
+}
+function show(id){
+ const c=cards.find(x=>x.id===id);
+ const causes=c.causes.map(x=>`<li>${x.cause}${x.cases?` <span class="muted">(случаев: ${x.cases})</span>`:''}</li>`).join('');
+ out.innerHTML=`<span class="back" onclick="render()">← назад</span><h3>${c.title}</h3>
+ <p class="codes">${c.codes.join(', ')}</p><p class="muted">Модели: ${c.models.join(', ')}</p>
+ ${causes?`<b>Возможные причины:</b><ol>${causes}</ol>`:''}${c.html}`;
+ window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>
